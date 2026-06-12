@@ -1,0 +1,299 @@
+{
+  "info": {
+    "name": "Boomi Verification (Integration + API Gateway)",
+    "_postman_id": "b00m1-ver1-0000-0000-000000000001",
+    "description": "Automated verification for Boomi Integration (AtomSphere Platform API) and API Gateway (HTTP). Variables/secrets come from the Postman environment. Requests against unset variables are written to soft-skip via test scripts where possible. Run with Newman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      { "key": "username", "value": "{{boomi_user}}", "type": "string" },
+      { "key": "password", "value": "{{boomi_password}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "atomsphere_base", "value": "https://api.boomi.com" }
+  ],
+  "item": [
+    {
+      "name": "Integration",
+      "item": [
+        {
+          "name": "TC-RT-01 Runtime is Online",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{atomsphere_base}}/api/rest/v1/{{boomi_account}}/Atom/query",
+              "host": ["{{atomsphere_base}}"],
+              "path": ["api","rest","v1","{{boomi_account}}","Atom","query"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"QueryFilter\": {\n    \"expression\": {\n      \"operator\": \"EQUALS\",\n      \"property\": \"id\",\n      \"argument\": [\"{{runtime_id}}\"]\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": { "type": "text/javascript", "exec": [
+                "if (!pm.environment.get('runtime_id')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+              ] }
+            },
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": [
+                "pm.test('HTTP 200', () => pm.response.code === 200);",
+                "const r = pm.response.json().result || [];",
+                "pm.test('Runtime found', () => r.length > 0);",
+                "if (r.length) { pm.test('Status ONLINE', () => String(r[0].status).toUpperCase() === 'ONLINE'); }"
+              ] }
+            }
+          ]
+        },
+        {
+          "name": "TC-RT-02 Runtime attached to environment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{atomsphere_base}}/api/rest/v1/{{boomi_account}}/EnvironmentAtomAttachment/query",
+              "host": ["{{atomsphere_base}}"],
+              "path": ["api","rest","v1","{{boomi_account}}","EnvironmentAtomAttachment","query"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"QueryFilter\": {\n    \"expression\": {\n      \"operator\": \"EQUALS\",\n      \"property\": \"atomId\",\n      \"argument\": [\"{{runtime_id}}\"]\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('runtime_id') || !pm.environment.get('environment_id')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('HTTP 200', () => pm.response.code === 200);",
+              "const r = pm.response.json().result || [];",
+              "const envs = r.map(a => a.environmentId);",
+              "pm.test('Attached to configured environment', () => envs.includes(pm.environment.get('environment_id')));"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-DEP-01 Process deployed to environment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{atomsphere_base}}/api/rest/v1/{{boomi_account}}/DeployedPackage/query",
+              "host": ["{{atomsphere_base}}"],
+              "path": ["api","rest","v1","{{boomi_account}}","DeployedPackage","query"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"QueryFilter\": {\n    \"expression\": {\n      \"operator\": \"EQUALS\",\n      \"property\": \"environmentId\",\n      \"argument\": [\"{{environment_id}}\"]\n    }\n  }\n}"
+            }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('environment_id') || !pm.environment.get('test_process_id')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('HTTP 200', () => pm.response.code === 200);",
+              "const r = pm.response.json().result || [];",
+              "const ids = r.map(p => p.componentId);",
+              "pm.test('Test process is deployed', () => ids.includes(pm.environment.get('test_process_id')));"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-DEP-03 Environment extensions retrievable",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": {
+              "raw": "{{atomsphere_base}}/api/rest/v1/{{boomi_account}}/EnvironmentExtensions/{{environment_id}}",
+              "host": ["{{atomsphere_base}}"],
+              "path": ["api","rest","v1","{{boomi_account}}","EnvironmentExtensions","{{environment_id}}"]
+            }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('environment_id')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('HTTP 200', () => pm.response.code === 200);",
+              "pm.test('Has environmentId', () => pm.response.json().environmentId !== undefined);"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-EXE-01 Execute process (ExecutionRequest)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{atomsphere_base}}/api/rest/v1/{{boomi_account}}/ExecutionRequest",
+              "host": ["{{atomsphere_base}}"],
+              "path": ["api","rest","v1","{{boomi_account}}","ExecutionRequest"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"atomId\": \"{{runtime_id}}\",\n  \"processId\": \"{{test_process_id}}\"\n}"
+            }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('runtime_id') || !pm.environment.get('test_process_id')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Accepted (2xx)', () => pm.response.code >= 200 && pm.response.code < 300);",
+              "const j = pm.response.json();",
+              "const id = j.requestId || j.requestUUID;",
+              "pm.test('Returned requestId', () => !!id);",
+              "if (id) pm.environment.set('last_request_id', id);"
+            ] } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "API Gateway - Internal",
+      "item": [
+        {
+          "name": "TC-COM-03 Health (internal)",
+          "request": { "method": "GET", "url": { "raw": "{{internal_base}}{{internal_health_path}}", "host": ["{{internal_base}}{{internal_health_path}}"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('internal_base')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Listener alive (<500)', () => pm.response.code < 500);"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-COM-06 Invoke API (internal)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "{{internal_api_key_header}}", "value": "{{internal_api_key}}", "disabled": false } ],
+            "url": { "raw": "{{internal_base}}{{internal_api_path}}", "host": ["{{internal_base}}{{internal_api_path}}"] }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('internal_base')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('API responds <400', () => pm.response.code < 400);"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-COM-07 Auth enforced (internal, no creds)",
+          "request": { "method": "GET", "url": { "raw": "{{internal_base}}{{internal_secured_path}}", "host": ["{{internal_base}}{{internal_secured_path}}"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('internal_base') || !pm.environment.get('internal_secured_path')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('401/403 without credentials', () => [401,403].includes(pm.response.code));"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-SEC-05 Unknown route 404 (internal)",
+          "request": { "method": "GET", "url": { "raw": "{{internal_base}}/__not_a_real_path__xyz", "host": ["{{internal_base}}/__not_a_real_path__xyz"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('internal_base')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Unknown route 401/403/404', () => [401,403,404].includes(pm.response.code));"
+            ] } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "API Gateway - External",
+      "item": [
+        {
+          "name": "TC-COM-03 Health (external)",
+          "request": { "method": "GET", "url": { "raw": "{{external_base}}{{external_health_path}}", "host": ["{{external_base}}{{external_health_path}}"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('external_base')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Listener alive (<500)', () => pm.response.code < 500);"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-COM-06 Invoke API (external)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "{{external_api_key_header}}", "value": "{{external_api_key}}", "disabled": false } ],
+            "url": { "raw": "{{external_base}}{{external_api_path}}", "host": ["{{external_base}}{{external_api_path}}"] }
+          },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('external_base')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('API responds <400', () => pm.response.code < 400);"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-COM-07 Auth enforced (external, no creds)",
+          "request": { "method": "GET", "url": { "raw": "{{external_base}}{{external_secured_path}}", "host": ["{{external_base}}{{external_secured_path}}"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('external_base') || !pm.environment.get('external_secured_path')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('401/403 without credentials', () => [401,403].includes(pm.response.code));"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-EXT-07 Security headers / HSTS (external)",
+          "request": { "method": "GET", "url": { "raw": "{{external_base}}{{external_health_path}}", "host": ["{{external_base}}{{external_health_path}}"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('external_base')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('HSTS header present', () => pm.response.headers.has('Strict-Transport-Security'));"
+            ] } }
+          ]
+        },
+        {
+          "name": "TC-EXT-12 Admin path blocked (external)",
+          "request": { "method": "GET", "url": { "raw": "{{external_base}}{{external_admin_path}}", "host": ["{{external_base}}{{external_admin_path}}"] } },
+          "event": [
+            { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+              "if (!pm.environment.get('external_base') || !pm.environment.get('external_admin_path')) { pm.execution.skipRequest && pm.execution.skipRequest(); }"
+            ] } },
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('Admin path NOT reachable (>=400)', () => pm.response.code >= 400);"
+            ] } }
+          ]
+        }
+      ]
+    }
+  ]
+}
