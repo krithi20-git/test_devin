@@ -1,0 +1,45 @@
+# Boomi automation config. Copy to config.yaml and fill in.
+# Secrets should be supplied via environment variables, NOT committed here.
+#   BOOMI_USER     -> AtomSphere username (or token user: BOOMI_TOKEN.<email>)
+#   BOOMI_PASSWORD -> AtomSphere password or API token
+#   BOOMI_ACCOUNT  -> AtomSphere account ID
+# Anything left null/empty causes the related tests to be skipped (not failed).
+
+atomsphere:
+  base_url: "https://api.boomi.com"      # platform API base
+  account_id: "${BOOMI_ACCOUNT}"          # resolved from env if ${...}
+  # auth via env: BOOMI_USER / BOOMI_PASSWORD
+
+integration:
+  runtime_id: ""            # Atom/Molecule/Cloud id (atomId) to verify; blank = skip runtime tests
+  runtime_type: "Atom"      # Atom | Molecule | Cloud
+  environment_id: ""        # environment to verify deployments in
+  # Process to execute for end-to-end test (must be deployed to environment):
+  test_process_id: ""       # blank = skip execution test
+  expected_min_documents: 1
+  execution_timeout_seconds: 300
+  # Connections to test (componentIds of Connection components), optional:
+  connection_ids: []
+
+gateway:
+  common:
+    # generic checks applied to whichever endpoints are set below
+    weak_tls_protocols: ["TLSv1", "TLSv1.1"]
+  internal:
+    base_url: ""            # e.g. https://api-int.example.com  (blank = skip internal tests)
+    api_path: "/"           # a published API path that should return 2xx
+    health_path: "/"        # path used for liveness check
+    secured_api_path: ""    # path that REQUIRES auth (expect 401 without creds)
+    api_key_header: "Authorization"
+    # API key value provided via env GATEWAY_INTERNAL_API_KEY
+  external:
+    base_url: ""            # e.g. https://api.example.com (blank = skip external tests)
+    api_path: "/"
+    health_path: "/"
+    secured_api_path: ""
+    api_key_header: "Authorization"
+    # API key value provided via env GATEWAY_EXTERNAL_API_KEY
+    forbidden_admin_paths:  # should NOT be reachable externally
+      - "/account"
+      - "/atom"
+    allowed_external_ports: [443]   # used by optional port-scan test
